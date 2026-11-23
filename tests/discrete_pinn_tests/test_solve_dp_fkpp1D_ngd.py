@@ -256,3 +256,44 @@ def test_discrete_pinn_fkpp1d_rk4(solve_discrete_pinn_FKPP1D_rk4):
     train_loss_values = solve_discrete_pinn_FKPP1D_rk4
 
     assert jnp.allclose(train_loss_values[-1], 2.49028212e-07)
+
+
+@pytest.fixture
+def solve_discrete_pinn_FKPP1D_rk4_adaptive_gram_reg(discrete_pinn_fkpp1d_init):
+    init_params_pinn_ode, loss_pinn_ode, train_data_ode = discrete_pinn_fkpp1d_init
+    Tmax = 0.3
+    dt = 0.1
+    times = jnp.arange(tmin, Tmax + dt, dt)
+
+    times_saved = jnp.array(
+        [
+            0.0,
+            0.1,
+            1,
+        ]
+    )
+    _, _, _, _, _, train_loss_values = jinns.solve_discrete_time(
+        method="discrete_pinn",
+        times=times,
+        times_saved=times_saved,
+        init_params=init_params_pinn_ode,
+        data=train_data_ode,
+        loss=loss_pinn_ode,
+        n_iter=3,
+        optimizer=jinns.optimizers.vanilla_ngd(with_adaptive_gram_reg=True),
+        initial_condition_fun=u0,
+        n_iter_ic=10,
+        optimizer_ic=optax.adam(1e-3),
+        print_loss_every=len(times) // 10,
+        scheme="rk4",
+    )
+
+    return train_loss_values
+
+
+def test_discrete_pinn_fkpp1d_rk4_adaptive_gram_reg(
+    solve_discrete_pinn_FKPP1D_rk4_adaptive_gram_reg,
+):
+    train_loss_values = solve_discrete_pinn_FKPP1D_rk4_adaptive_gram_reg
+
+    assert jnp.allclose(train_loss_values[-1], 7.03249402e-08)
