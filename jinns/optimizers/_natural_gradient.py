@@ -106,7 +106,7 @@ def vanilla_ngd(
     eq_params_tx
         optional dictionnary of optax optimizers for each eq_params, by default None which means eq_params are not updated (forward problem)
     with_adaptive_gram_reg
-        wether to update the gram regularization at each NGD step based on XXX
+        wether to update the gram regularization at each NGD step based on a specific criterion
     **kwargs:
         Extra kwargs for the NGDSolver class.
 
