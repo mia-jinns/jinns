@@ -50,9 +50,9 @@ run_tests:
   stage: tests
   before_script:
     - pip install --break-system-packages --upgrade uv
+    - source .venv/bin/activate
     - uv python pin 3.13
     - uv sync
-    - source .venv/bin/activate
     - uv pip install coverage pytest-cov
   script:
     - pytest --cov=jinns
@@ -65,9 +65,9 @@ build_doc:
   needs: [] # don't need to wait for other jobs
   before_script:
     - pip install --break-system-packages --upgrade uv
+    - source .venv/bin/activate
     - uv python pin 3.13
     - uv sync
-    - source .venv/bin/activate
     - uv pip install -r docs/doc_requirements.txt
   script:
     - mkdocs build
