@@ -16,8 +16,6 @@ from jinns.parameters import Params
 from jinns.loss import PDEStatio
 from functools import partial
 
-jax.config.update("jax_enable_x64", True)
-
 
 @pytest.fixture
 def create_ebeam_loss():

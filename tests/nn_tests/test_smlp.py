@@ -9,7 +9,6 @@ import jinns
 
 @pytest.fixture
 def create_SMLP():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     d = 3
     r = 2
@@ -26,8 +25,6 @@ def create_SMLP():
 
 @pytest.fixture
 def create_3_MLPs():
-    jax.config.update("jax_enable_x64", True)
-
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 1, 5),

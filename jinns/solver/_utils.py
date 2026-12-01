@@ -17,7 +17,6 @@ from jaxtyping import PyTree, Float, Array, PRNGKeyArray
 import optax
 
 
-from jinns.loss._loss_components import ODEComponents
 from jinns.data._utils import append_param_batch, append_obs_batch
 from jinns.utils._utils import _check_nan_in_pytree
 from jinns.data._DataGeneratorODE import DataGeneratorODE
@@ -30,10 +29,6 @@ from jinns.utils._containers import (
     StoredObjectContainer,
 )
 from jinns.optimizers._natural_gradient import NGDState
-from jinns.optimizers._utils_ngd import (
-    _get_sqrt_weights_per_sample,
-    _reweight_pytree,
-)
 
 
 class GetJinnsVariableName(NamedTuple):
@@ -41,7 +36,12 @@ class GetJinnsVariableName(NamedTuple):
 
 
 if TYPE_CHECKING:
-    from jinns.utils._types import AnyBatch, SolveCarry, SolveAlternateCarry
+    from jinns.utils._types import (
+        AnyBatch,
+        SolveCarry,
+        SolveAlternateCarry,
+        AnyLossComponents,
+    )
     from jinns.loss._abstract_loss import AbstractLoss
     from jinns.data._DataGeneratorObservations import DataGeneratorObservations
     from jinns.data._AbstractDataGenerator import AbstractDataGenerator
@@ -128,6 +128,16 @@ def _loss_evaluate_and_euclidean_gradient_step(
      really involved in the parameter update as defined by `params_mask`.
      * `non_opt_state` refers to the the optimizer state for non-optimized
      params.
+
+    **When doing an alternate optimization** with jinns.solve_alternate(), the
+    params_mask will be True for the optimized parameters and False for the
+    others. This enables to use eqx.partition, to set None at non optimized
+    leaves (of the gradient pytree, of the
+    parameters pytree, ...) in order to save computations (and avoid the
+    default "fill with 0" behaviour of optax alternate. NOTE that the masking
+    for `opt_state`, is already done at an outer level (during `carry`
+    manipulations before and after a local while loop (on nn_params or
+    eq_params is started) for efficiency.
 
     Parameters
     ----------
@@ -242,14 +252,13 @@ def _loss_evaluate_and_euclidean_gradient_step(
 
 def _loss_evaluate_and_natural_gradient_step(
     *,
+    i: int,
     batch: AnyBatch,
     loss: AbstractLoss,
     params: Params[Array],
     last_non_nan_params: Params[Array],
     state: NGDState,
     optimizer: optax.GradientTransformation,
-    params_mask: Params[bool] | None = None,
-    state_field_for_acceleration: str | None = None,
     **__,  # to ignore more arguments
 ):
     """Similar to ` _loss_evaluate_and_euclidean_gradient_step` but for natural gradient.
@@ -263,7 +272,23 @@ def _loss_evaluate_and_natural_gradient_step(
     For more details see docstring in jinns/optimizers/_natural_gradient.py
 
     All arguments are similar to `_loss_evaluate_and_gradient_step` above except for
-    one extra argument
+    one extra argument.
+
+    Note that there cannot be no parameter masking before NGD since we need the full params
+    in more complex updates such as linesearch which reevaluates the `loss.evaluate`
+    -> the callback fn is defined later in the jinns NGD update fn
+    hence, we must pass the full params further)
+
+    But this is OK since computing gradients wrt `eq_params`
+    is avoided explicitly in the current implementation of NGD (to avoid undefined behaviour we also require
+    that `with_eq_params_updates` be `False` when using NGD for `nn_params` in `solve_alternate`,
+    see the beginning of `solve_alternate` function).
+    Also note that no parameter masking does not provoke any error since there
+    is no additive update and general tree mapping following the optax way
+    (involving updates, states, params) since all the computations are done
+    customly and states are also custom. For example, have a look to the following line
+    in solve_alternate with NGD for nn_params:
+    `nn_opt_state = nn_optimizer.init(eqx.partition(init_params, nn_params_mask)[0])` is very particular!
 
     Parameters
     ----------
@@ -282,69 +307,12 @@ def _loss_evaluate_and_natural_gradient_step(
             f"You passed an {type(optimizer)}."
         )
 
-    ## NOTE to enable optimization procedures with acceleration
-    if state_field_for_acceleration is not None:
-        params_accel = getattr(state, state_field_for_acceleration)
-    else:
-        params_accel = None
-        # opt_params_accel = opt_params
-
-    # --
-    # Get the unreduced residuals and their gradient (for each sample)
-    # for each loss term
-    r, g = loss.values_and_grad_per_sample(
-        params_accel if params_accel is not None else params,
-        batch,
-    )
-
-    # --
-    # Preprocess loss_weights if needed: we want to have tuples at field boundary_loss in d>1
-    # because of multiple facets.
-    if not isinstance(r, ODEComponents) and r.boundary_loss is not None:
-        lw_ = eqx.tree_at(
-            lambda pt: pt.boundary_loss,
-            loss.loss_weights,
-            tuple(loss.loss_weights.boundary_loss for _ in range(len(r.boundary_loss))),
-        )
-    else:
-        lw_ = loss.loss_weights
-
-    # --
-    # We can also assemble the total loss and loss_terms from reweighted residuals `r`
-    # NOTE: subtility here, we don't reweight by * 1/sqrt{n} because the averaging is done
-    # inside loss._reduction_functions so we don't want to account twice for it.
-    sqrt_weights_per_sample = _get_sqrt_weights_per_sample(lw=lw_, r=r, batch_norm=True)
-    sqrt_weights_per_sample_no_avg = _get_sqrt_weights_per_sample(
-        lw=lw_, r=r, batch_norm=False
-    )
-    loss_terms = jax.tree.map(
-        lambda red_fun, r_: red_fun(r_),
-        loss._reduction_functions,
-        _reweight_pytree(pt=r, lw=sqrt_weights_per_sample_no_avg),
-    )
-
-    train_loss_value = jnp.sum(
-        jnp.concatenate(
-            jax.tree.leaves(
-                jax.tree.map(
-                    lambda arr: jnp.sum(arr**2, axis=-1),
-                    _reweight_pytree(pt=r, lw=sqrt_weights_per_sample),
-                ),
-            ),
-            axis=0,
-        )
-    )
-
-    params, state = _gradient_step(
-        (r, g, sqrt_weights_per_sample),
+    params, state, train_loss_value, loss_terms = _natural_gradient_step(
+        loss,
         optimizer,
         params,
         state,  # type: ignore
-        params_mask,
-        # extra kwargs passed to the NGD optimizer
-        loss=loss,
-        batch=batch,
-        loss_value=train_loss_value,
+        batch,
     )
 
     # check if any of the parameters is NaN
@@ -354,6 +322,15 @@ def _loss_evaluate_and_natural_gradient_step(
         lambda _: params,
         None,
     )
+
+    # update tracked_gram_reg[i]
+    if state.tracked_gram_reg is not None:
+        state = eqx.tree_at(
+            lambda pt: pt.tracked_gram_reg,
+            state,
+            state.tracked_gram_reg.at[i].set(state.gram_reg),
+        )
+
     return train_loss_value, params, last_non_nan_params, state, loss, loss_terms
 
 
@@ -456,16 +433,6 @@ def _gradient_step(
 
     A plain old gradient step that takes into account parameter masking.
 
-    **When doing an alternate optimization** with jinns.solve_alternate(), the
-    params_mask will be True for the optimized parameters and False for the
-    others. This enables to use eqx.partition, to set None at non optimized
-    leaves (of the gradient pytree, of the
-    parameters pytree, ...) in order to save computations (and avoid the
-    default "fill with 0" behaviour of optax alternate. NOTE that the masking
-    for `opt_state`, is already done at an outer level (during `carry`
-    manipulations before and after a local while loop (on nn_params or
-    eq_params is started) for efficiency.
-
     All kwargs are passed to `optimizer.update()` in case user provided a
     optax.GradientTransformationExtraArgs
     """
@@ -475,29 +442,16 @@ def _gradient_step(
     # must be masked too to avoid errors of the type:
     # TypeError: unsupported operand type(s) for *: 'float' and 'NoneType'
     # Same for params (see below)
-    if isinstance(state, NGDState):
-        assert isinstance(grads, tuple)  # for type checking
-        # in this case the grads object if different
-        opt_grads = jax.tree.map(
-            lambda l: l.partition(params_mask)[0],
-            grads[1],
-            is_leaf=lambda x: isinstance(x, Params),
-        )
-        opt_grads = (grads[0], opt_grads, grads[2])
-    else:
-        assert isinstance(grads, Params)  # for type checking
-        opt_grads, _ = grads.partition(params_mask)
+    assert isinstance(grads, Params)  # for type checking
+    opt_grads, _ = grads.partition(params_mask)
 
     # NOTE that for jinns.solve() while compute gradients beforehand, we have computed
     # gradients for ALL parameters, even the non optimized ones: we hope that
     # JAX interal machinery will discard those computations from the
     # computational graph since the gradients for the non optimized parameters
-    # are finally not used.
-    # Making sure gradients are only computed for optimized (unmasked)
+    # are finally not used. Making sure gradients are only computed for optimized (unmasked)
     # parameters seem like a big jinns refactorization (future TODO)
-    if params_mask is not None and not isinstance(
-        state, NGDState
-    ):  # <=> jinns.solve_alternate is used and not NGD!
+    if params_mask is not None:  # <=> jinns.solve_alternate is used
         # NOTE that for the jinns.solve_alternate we only pass the optimized
         # params. Because if we are doing solve_alternate, this means state has already been masked and so grads
         # and thus updates contain None. Hence params
@@ -507,20 +461,8 @@ def _gradient_step(
         # optax.GradientTransformationExtraArgs with extra_args requiring a
         # the full parameters, the latter need to be reasemble via a callback
         # function
-        # The not NGD is important, because in the particular case of NGD, the
-        # callback fn is defined later in the jinns NGD update fn
-        # hence, we must pass the full params further
         opt_params, non_opt_params = params.partition(params_mask)
     else:
-        # NOTE, that for the jinns.solve() here we need to pass the full unmasked params for more complex
-        # optimizer updates to be done, e.g.:
-        # - updates which rely on params or more (linesearch which reevaluates
-        # the loss.evaluate)
-        # - complex optimizer such as optax.partition, where the
-        # masking is done in the update, therefore we still have full params at
-        # this point (unlike for jinns.solve_alternate at the previous
-        # conditional)
-        # - combination of both (case of NGD in inverse problem)
         opt_params = params
     updates, state = optimizer.update(
         opt_grads,  # type: ignore
@@ -532,7 +474,7 @@ def _gradient_step(
 
     opt_params = optax.apply_updates(opt_params, updates)  # type: ignore
 
-    if params_mask is not None and not isinstance(state, NGDState):
+    if params_mask is not None:
         # recombine the full Params if it has been splitted for the reasons
         # given above
         params = eqx.combine(opt_params, non_opt_params)  # type: ignore
@@ -546,42 +488,27 @@ def _gradient_step(
     )
 
 
-def _get_masked_state(state, params_mask):
+def _natural_gradient_step(
+    loss,
+    optimizer,
+    params,
+    state,  # type: ignore
+    batch,
+) -> tuple[optax.Updates, NGDState, Float[Array, " 1"], AnyLossComponents[Array]]:
     """
-    From the optimizer state, we use the
-    parameter mask `params_mask` to retrieve the partitioned version of the
-    objects, `opt_state` for the parameters that are optimized and
-    `non_opt_state` for those that are not optimized.
+    Necessary to separate from standard Optax transform because the `loss` object is
+    now directly passed to natural gradient optimizer (in the optimizer.update() method).
     """
-    opt_state = jax.tree.map(
-        lambda l: l.partition(params_mask)[0] if isinstance(l, Params) else l,
+    updates, state, loss_val, loss_terms = optimizer.update(
+        loss,  # type: ignore
         state,
-        is_leaf=lambda x: isinstance(x, Params),
-    )
-    non_opt_state = jax.tree.map(
-        lambda l: l.partition(params_mask)[1] if isinstance(l, Params) else l,
-        state,
-        is_leaf=lambda x: isinstance(x, Params),
-    )
+        params,  # type: ignore
+        batch,
+    )  # Also see optimizer.init for explanation of type ignore
 
-    return opt_state, non_opt_state
+    new_params = optax.apply_updates(params, updates)  # type: ignore
 
-
-def _get_unmasked_state(state, opt_state, non_opt_state):
-    """
-    Reverse operations of `_get_masked_state`
-    """
-    state = jax.tree.map(
-        lambda a, b, c: eqx.combine(b, c) if isinstance(a, Params) else b,
-        # NOTE else b in order to take all non Params stuff from
-        # opt_state that may have been updated too
-        state,
-        opt_state,
-        non_opt_state,
-        is_leaf=lambda x: isinstance(x, Params),
-    )
-
-    return state
+    return (new_params, state, loss_val, loss_terms)
 
 
 def _check_extra_optax_args_and_kwargs(

@@ -10,8 +10,6 @@ import jinns
 
 @pytest.fixture
 def train_NSPipeFlow_init():
-    jax.config.update("jax_enable_x64", True)
-
     L = 1
     R = 0.05
 

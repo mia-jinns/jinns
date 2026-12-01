@@ -4,7 +4,6 @@ Check that we correctly beark from the main while loop as soon as a parameter is
 
 import pytest
 
-import jax
 import jax.numpy as jnp
 from jax import random
 import equinox as eqx
@@ -14,7 +13,6 @@ import jinns
 
 @pytest.fixture
 def train_Burgers_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list = ((eqx.nn.Linear, 2, 1),)
     key, subkey = random.split(key)

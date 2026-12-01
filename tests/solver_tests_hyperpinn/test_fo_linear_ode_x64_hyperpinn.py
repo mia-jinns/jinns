@@ -12,7 +12,6 @@ from jinns.loss import ODE
 
 @pytest.fixture
 def train_GLV_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 1, 8),

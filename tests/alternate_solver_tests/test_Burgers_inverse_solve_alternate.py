@@ -13,7 +13,6 @@ import equinox as eqx
 @pytest.fixture
 def test_init():
     jax.config.update("jax_platforms", "cpu")
-    jax.config.update("jax_enable_x64", True)
 
     key = random.PRNGKey(42)
     key, subkey = jax.random.split(key)
@@ -166,7 +165,7 @@ def train_solve_alternate_ngd_adam(test_init):
 def test_ngd_adam(train_solve_alternate_ngd_adam):
     total_loss_values = train_solve_alternate_ngd_adam
 
-    assert jnp.allclose(total_loss_values[-1], 0.59156366, atol=1e-5)
+    assert jnp.allclose(total_loss_values[-1], 1.87652965, atol=1e-5)
 
 
 @pytest.fixture

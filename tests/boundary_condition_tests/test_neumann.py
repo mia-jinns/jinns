@@ -7,7 +7,6 @@ import jax.numpy as jnp
 import equinox as eqx
 import jinns
 
-jax.config.update("jax_enable_x64", True)
 
 n = 5
 nb = 16

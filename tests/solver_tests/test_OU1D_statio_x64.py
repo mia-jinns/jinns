@@ -13,7 +13,6 @@ from jinns.data._RARParameters import RARParameters
 
 @pytest.fixture
 def train_OU_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(12345)
     n = 10
     omega_batch_size = 10

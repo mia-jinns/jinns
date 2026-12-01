@@ -9,7 +9,6 @@ import jinns
 
 @pytest.fixture
 def create_PPINN_MLP():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list_list = [
         (
@@ -40,7 +39,6 @@ def create_PPINN_MLP():
 @pytest.fixture
 def create_3_MLPs():
     """ """
-    jax.config.update("jax_enable_x64", True)
 
     key = random.PRNGKey(2)
     eqx_list_list = [

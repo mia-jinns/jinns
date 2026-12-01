@@ -42,7 +42,6 @@ def output_transform(x, pinn_out, params):
 
 @pytest.fixture
 def neural_galerkin_fkpp1d_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
 
     # Note that input dim is 1 since the network depends on time

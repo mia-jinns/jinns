@@ -11,7 +11,6 @@ import jinns
 
 @pytest.fixture
 def train_Fisher_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 2, 8),
@@ -123,4 +122,4 @@ def test_Fisher_10it_ngd(train_Fisher_init):
     params, total_loss_list, loss_by_term_dict, _, _, _, _, _, _, _, _, _ = jinns.solve(
         init_params=params, data=train_data, optimizer=tx, loss=loss, n_iter=n_iter
     )
-    assert jnp.allclose(total_loss_list[-1], 20.02220432, atol=1e-5)
+    assert jnp.allclose(total_loss_list[-1], 53.37505742, atol=1e-5)

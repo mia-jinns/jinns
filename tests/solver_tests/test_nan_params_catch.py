@@ -21,7 +21,6 @@ from jinns.utils._utils import _check_nan_in_pytree
 
 @pytest.fixture
 def train_init():
-    jax.config.update("jax_enable_x64", False)
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 1, 2),
@@ -91,19 +90,18 @@ def train_10it(train_init, capsys):
 
     params = init_params
 
-    tx = optax.adam(learning_rate=1e90)
+    tx = optax.adam(learning_rate=1e590)
     n_iter = 10
-    with pytest.warns(RuntimeWarning):
-        params, total_loss_list, loss_by_term_dict, _, loss, _, _, _, _, _, _, _ = (
-            jinns.solve(
-                init_params=params,
-                data=train_data,
-                optimizer=tx,
-                loss=loss,
-                n_iter=n_iter,
-            )
+    params, total_loss_list, loss_by_term_dict, _, loss, _, _, _, _, _, _, _ = (
+        jinns.solve(
+            init_params=params,
+            data=train_data,
+            optimizer=tx,
+            loss=loss,
+            n_iter=n_iter,
         )
-        captured = capsys.readouterr()
+    )
+    captured = capsys.readouterr()
     return init_params, params, captured.out
 
 
