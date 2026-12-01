@@ -25,6 +25,8 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
+    os.environ["JAX_DISABLE_MOST_OPTIMIZATIONS"] = "1"
+
     gpu = config.getoption("--gpu")
     if not gpu:
         os.environ["JAX_PLATFORMS"] = "cpu"
