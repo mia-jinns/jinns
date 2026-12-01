@@ -11,7 +11,6 @@ from jinns.parameters._params import _get_vmap_in_axes_params
 
 @pytest.fixture
 def save_reload(tmpdir):
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
 
     eqx_list = (

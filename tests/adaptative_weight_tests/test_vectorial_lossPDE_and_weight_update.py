@@ -22,7 +22,6 @@ from jinns.loss import PDEStatio, PDENonStatio
 
 @pytest.fixture
 def train_DummyPDEStatio_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
     eqx_list = ((eqx.nn.Linear, 1, 1),)

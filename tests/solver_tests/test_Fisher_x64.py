@@ -11,7 +11,6 @@ import jinns
 
 @pytest.fixture
 def train_Fisher_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 2, 8),

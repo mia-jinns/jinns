@@ -9,7 +9,6 @@ import jinns
 
 @pytest.fixture
 def create_MLP_1():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 2, 5),
@@ -27,7 +26,6 @@ def create_MLP_1():
 
 @pytest.fixture
 def create_MLP_2():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
     eqx_network = eqx.nn.MLP(2, 1, 5, 1, jax.nn.tanh, key=subkey)
@@ -44,7 +42,6 @@ def create_MLP_3():
     """
     Illustrates the minimal requirements to inherit from PINN
     """
-    jax.config.update("jax_enable_x64", True)
 
     class MyPINN(jinns.nn.PINN):
         def __call__(self, inputs, params):
@@ -101,8 +98,6 @@ def test_equality(create_MLP_1, create_MLP_3):
 
 @pytest.fixture
 def create_datagenerators():
-    jax.config.update("jax_enable_x64", True)
-
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
     param_train_data = jinns.data.DataGeneratorParameter(

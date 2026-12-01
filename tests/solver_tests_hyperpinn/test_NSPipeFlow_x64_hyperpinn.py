@@ -12,8 +12,6 @@ from jinns.parameters._params import update_eq_params
 
 @pytest.fixture
 def train_NSPipeFlow_init():
-    jax.config.update("jax_enable_x64", True)
-
     key = random.PRNGKey(2)
 
     L = 1

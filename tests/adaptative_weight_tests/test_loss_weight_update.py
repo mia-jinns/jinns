@@ -14,7 +14,6 @@ def test_weight_history():
     constant value we know that the history of loss weights should be full of
     0.5 values
     """
-    jax.config.update("jax_enable_x64", True)
     loss_weights = jinns.loss.LossWeightsPDENonStatio(
         dyn_loss=jnp.array(1.0),
         initial_condition=jnp.array(1.0),

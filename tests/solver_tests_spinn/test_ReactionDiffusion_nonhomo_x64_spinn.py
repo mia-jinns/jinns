@@ -1,6 +1,5 @@
 import pytest
 
-import jax
 import jax.numpy as jnp
 from jax import random
 import equinox as eqx
@@ -10,7 +9,6 @@ import jinns
 
 @pytest.fixture
 def train_ReacDiff_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     d = 3
     r = 25

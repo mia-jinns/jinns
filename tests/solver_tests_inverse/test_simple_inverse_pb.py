@@ -13,7 +13,6 @@ import optax
 
 @pytest.fixture
 def create_problem():
-    jax.config.update("jax_enable_x64", True)
     key = jax.random.PRNGKey(42)
     # True is : theta = 1 / (100 * jnp.pi)
     key, subkey = jax.random.split(key)

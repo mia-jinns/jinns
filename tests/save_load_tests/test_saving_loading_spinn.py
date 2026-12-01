@@ -10,7 +10,6 @@ from jinns.nn import save_pinn, load_pinn
 
 @pytest.fixture
 def save_reload(tmpdir):
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     d = 2
     r = 256
