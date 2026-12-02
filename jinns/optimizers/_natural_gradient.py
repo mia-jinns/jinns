@@ -61,8 +61,21 @@ class NGDState(eqx.Module):
     with_adaptive_gram_reg: bool = eqx.field(static=True, default=True)
     tracked_gram_reg: None | Float[Array, " n_iter"] = None
 
+    _init_gram_reg: float = eqx.field(static=True, init=False)
+
+    def __post_init__(self):
+        self._init_gram_reg = self.gram_reg
+
     def _reset_gram_reg(self):
-        return eqx.tree_at(lambda pt: pt.gram_reg, self, 1e-5)
+        """
+        When this method is called, the gram_reg attribute is reset to the initial value of this parameter
+        as stored in the attribute `_init_gram_reg`.
+        From experiments we conducted, it appeared crucial to be able to choose this
+        reset value for the regularization parameter, especially for Discrete PINN approache which solves
+        many optimization problems subsequently.
+        """
+
+        return eqx.tree_at(lambda pt: pt.gram_reg, self, self._init_gram_reg)
 
 
 def vanilla_ngd(
