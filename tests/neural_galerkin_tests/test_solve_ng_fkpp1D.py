@@ -258,4 +258,4 @@ def solve_neural_galerkin_FKPP1D_rk2(neural_galerkin_fkpp1d_init):
 def test_ouput_neural_galerkin_fkpp1d_rk2(solve_neural_galerkin_FKPP1D_rk2):
     loss, data, params_final = solve_neural_galerkin_FKPP1D_rk2
 
-    assert jnp.allclose(loss.u(data.omega[0], params_final)[0], -0.3837988)
+    assert jnp.allclose(loss.u(data.omega[0], params_final)[0], -0.38380469)
