@@ -22,7 +22,6 @@ from jinns.data import append_obs_batch
 
 @pytest.fixture
 def train_GLV_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
     eqx_list = (

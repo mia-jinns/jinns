@@ -12,7 +12,6 @@ from jinns.loss._NormalizationSamples import NormalizationSamples
 
 @pytest.fixture
 def train_OU_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     d = 3
     r = 25

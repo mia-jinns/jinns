@@ -87,5 +87,5 @@ def test_last_non_nan_params_alternate(init_Params_objects):
     )
     # We see that theta is the first updated causing Nan and causing the break
     assert jnp.allclose(out[0].nn_params.layers[0].weight, jnp.array([[-0.03746729]]))
-    assert jnp.allclose(out[0].eq_params.kappa, jnp.array([[1.14649349e256]]))
-    assert jnp.allclose(out[0].eq_params.theta, jnp.array([[6.18500811e36]]))
+    assert jnp.allclose(out[0].eq_params.kappa, jnp.array([[1.0315646e256]]))
+    assert jnp.allclose(out[0].eq_params.theta, jnp.array([[6.07707243e36]]))

@@ -14,7 +14,6 @@ from jinns.loss import PDENonStatio
 
 @pytest.fixture
 def train_heat_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
 

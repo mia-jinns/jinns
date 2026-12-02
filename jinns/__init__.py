@@ -1,3 +1,9 @@
+# ruff: noqa: E402
+
+import jax
+
+jax.config.update("jax_enable_x64", True)
+
 from jinns import data as data
 from jinns import loss as loss
 from jinns import solver as solver

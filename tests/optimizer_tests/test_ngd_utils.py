@@ -30,7 +30,6 @@ from jinns.optimizers._natural_gradient import (
 
 @pytest.fixture
 def create_loss_and_params():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
 

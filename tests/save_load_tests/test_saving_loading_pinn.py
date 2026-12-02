@@ -10,7 +10,6 @@ from jinns.nn import save_pinn, load_pinn
 
 @pytest.fixture
 def save_reload_with_params(tmpdir):
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 2, 8),
@@ -72,7 +71,6 @@ def test_jitting_reloaded_pinn_with_params(save_reload_with_params):
 
 @pytest.fixture
 def save_reload_with_params_and_hyperparams(tmpdir):
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     eqx_list = (
         (eqx.nn.Linear, 6, 8),  # input is 2 + 2 + 2

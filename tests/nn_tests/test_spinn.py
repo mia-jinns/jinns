@@ -12,8 +12,6 @@ from jinns.nn import SPINN_MLP
 import jinns.utils
 
 
-jax.config.update("jax_enable_x64", True)
-
 d = 5
 r = 100  # embedding dim
 m = 1  # output dim

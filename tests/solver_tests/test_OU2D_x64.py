@@ -14,7 +14,6 @@ from jinns.loss._NormalizationSamples import NormalizationSamples
 
 @pytest.fixture
 def train_OU_init():
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
     eqx_list = (
@@ -158,7 +157,6 @@ def test_10it_OU(train_OU_10it):
 
 @pytest.fixture(params=["time_subsample", "time_array"])
 def train_OU_init_parametrized(request):
-    jax.config.update("jax_enable_x64", True)
     key = random.PRNGKey(2)
     key, subkey = random.split(key)
     eqx_list = (

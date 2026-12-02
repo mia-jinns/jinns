@@ -22,7 +22,6 @@ import equinox as eqx
 @pytest.fixture
 def test_init():
     jax.config.update("jax_platforms", "cpu")
-    jax.config.update("jax_enable_x64", True)
 
     key = random.PRNGKey(42)
 

@@ -14,8 +14,6 @@ from jinns.parameters._params import update_eq_params
 # https://pytest-with-eric.com/fixtures/pytest-fixture-with-arguments/#Parameterized-Fixture
 @pytest.fixture(params=[True, False])
 def train_NSPipeFlow_init_param_update(request):
-    jax.config.update("jax_enable_x64", True)
-
     key = random.PRNGKey(2)
 
     L = 1
