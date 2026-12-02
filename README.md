@@ -8,8 +8,7 @@ Physics Informed Neural Networks with JAX. **jinns** is a Python package for phy
  * forward problem: learning a PDE solution.
  * inverse problem: learning the parameters of a PDE. See `jinns.solve_alternate()` for fine-grained and efficient inverse problems.
  * meta-modeling: learning a family of PDE indexed by its parameters.
- * **New in jinns v1.10.2:** Neural-Galerkin approach for solving spatio-temporal PDEs. Checkout the notebook [Tutorial on Neural Galerkin](Notebooks/Tutorials/NeuralGalerkin_tuto) or the [documentation page](api/solve/solve_neural_galerkin.md).
- * **New in jinns v1.10.3:** Matrix-free version of the Natural Gradient Descent and an adaptive tuning for the damping / ridge regularization of the Gram matrix!
+* **New in jinns v1.10.3:** Discrete PINNs and Neural-Galerkin approaches for solving spatio-temporal PDEs. Checkout the notebooks [Tutorial on Neural Galerkin](Notebooks/Tutorials/NeuralGalerkin_tuto) and [Tutorial on Discrete PINNs](Notebooks/Tutorials/DiscretePINNs_tuto) or the [documentation page](api/solve/solve_time_discrete.md). We also implemented a matrix-free version of the Natural Gradient Descent and an adaptive tuning for the damping / ridge regularization of the Gram matrix!
 
 **jinns** specific points:
 
