@@ -3,6 +3,7 @@
 
 from abc import abstractmethod
 from typing import Callable
+import warnings
 import equinox as eqx
 import optax
 import jinns
@@ -183,7 +184,7 @@ def vanilla_ngd(
         if with_adaptive_gram_reg and n_iter is not None:
             _do_track_reg = True
         elif with_adaptive_gram_reg and n_iter is None:
-            raise Warning(
+            warnings.warn(
                 "You requested adaptive regularization in NGD without specifying `n_iter`."
                 "The `gram_reg` values will not be stored during optim."
             )
