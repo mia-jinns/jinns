@@ -4,6 +4,7 @@ Implements save and load functions
 
 from typing import Callable, Literal
 from dataclasses import fields
+from jaxtyping import Array, Float
 import pickle
 import jax
 import equinox as eqx
@@ -88,14 +89,16 @@ def string_to_function(
 def save_pinn(
     filename: str,
     u: PINN | HyperPINN | SPINN,
-    params: Params,
-    kwargs_creation,
+    params: Params | tuple[Params, ...],
+    kwargs_creation: dict,
+    times_saved: Array | None = None,
 ):
     """
     Save a PINN / HyperPINN / SPINN model
     This function creates 3 files, beggining by `filename`
 
-     1. an eqx file to save the eqx.Module (the PINN, HyperPINN, ...)
+     1. an eqx file to save the eqx.Module (the PINN, HyperPINN, ...). If `times_saved` is provided
+     and `params` is a tuple, there will be as many eqx files as Params object to save.
      2. a pickle file for the parameters of the equation
      3. a pickle file for the arguments that have been used at PINN creation
      and that we need to reconstruct the eqx.module later on.
@@ -120,21 +123,42 @@ def save_pinn(
     u
         The PINN
     params
-        Params to be saved
+        Params to be saved. A tuple of Params to be saved in discrete time approaches. Note
+        that in discrete time approaches, only the `nn_params` will be saved for each time of `times_saved`
+        argument array. `eq_params` will be duplicated for all the `Params` but this is usually not
+        a problem
     kwargs_creation
         The dictionary of arguments that were used to create the PINN, e.g.
         the layers list, O/PDE type, etc.
+    times_saved
+        The array of times at which the parameters have been saved.
+        Must be of the same length of the argument tuple `params`.
+        Only for discrete time approaches.
+        Otherwise None.
     """
-    if isinstance(u, HyperPINN):
-        u = eqx.tree_at(lambda m: m.init_params_hyper, u, params)
-    elif isinstance(u, (PINN, SPINN)):
-        u = eqx.tree_at(lambda m: m.init_params, u, params)
-    eqx.tree_serialise_leaves(filename + "-module.eqx", u)
+
+    def _save_module(filename, u, params, suffix="-module.eqx"):
+        if isinstance(u, HyperPINN):
+            u = eqx.tree_at(lambda m: m.init_params_hyper, u, params)
+        elif isinstance(u, (PINN, SPINN)):
+            u = eqx.tree_at(lambda m: m.init_params, u, params)
+        eqx.tree_serialise_leaves(filename + suffix, u)
+
+    if times_saved is not None:
+        if isinstance(params, tuple):
+            assert len(times_saved) == len(params)
+            kwargs_creation["times_saved"] = times_saved
+
+            for p, t in zip(params, times_saved):
+                suffix = f"-module-{t}.eqx"
+                _save_module(filename, u, p, suffix)
 
     # The class EqParams is malformed for pickling, hence we pickle it under
     # its dictionary form
+    if isinstance(params, tuple):
+        params_ = params[0]
     eq_params_as_dict = {
-        k.name: getattr(params.eq_params, k.name) for k in fields(params.eq_params)
+        k.name: getattr(params_.eq_params, k.name) for k in fields(params_.eq_params)
     }
 
     with open(filename + "-eq_params.pkl", "wb") as f:
@@ -162,11 +186,27 @@ def save_pinn(
 def load_pinn(
     filename: str,
     type_: Literal["pinn_mlp", "hyperpinn", "spinn_mlp"],
-) -> tuple[eqx.Module, Params]:
+) -> tuple[
+    eqx.Module,
+    Params
+    | tuple[
+        tuple[
+            Float[
+                Array,
+                " 1",
+            ],
+            Params,
+        ],
+        ...,
+    ],
+]:
     """
     Load a PINN model. This function needs to access 3 files :
     `{filename}-module.eqx`, `{filename}-parameters.pkl` and
     `{filename}-arguments.pkl`.
+    (Or a series of files `{filename}-module-xxx.eqx`)
+    if the model is from a discrete time approach, ie., if a key `times_saved` is found in the
+    argument pickle dictionary.
 
     These files are created by `jinns.utils.save_pinn`.
 
@@ -187,7 +227,8 @@ def load_pinn(
     u_reloaded
         The reloaded PINN
     params
-        The reloaded parameters
+        The reloaded parameters or, for discrete time approaches, a tuple where each element
+        is a tuple (time $t$ as a float jnp array, reloaded parameters for this time $t$).
     """
     with open(filename + "-arguments.pkl", "rb") as f:
         kwargs_reloaded = pickle.load(f)
@@ -196,6 +237,15 @@ def load_pinn(
             eq_params_reloaded = pickle.load(f)
     except FileNotFoundError as e:
         raise e
+
+    try:
+        times_saved = kwargs_reloaded["times_saved"]
+        kwargs_reloaded.pop(
+            "times_saved"
+        )  # not to interfere with class method arguments require for
+        # PINN creation next
+    except KeyError:
+        times_saved = None
 
     kwargs_reloaded["eqx_list"] = string_to_function(kwargs_reloaded["eqx_list"])
     if type_ == "pinn_mlp":
@@ -217,17 +267,29 @@ def load_pinn(
         )
     else:
         raise ValueError(f"{type_} is not valid")
-    # now the empty structure is populated with the actual saved array values
-    # stored in the eqx file
-    u_reloaded = eqx.tree_deserialise_leaves(
-        filename + "-module.eqx", u_reloaded_shallow
-    )
-    if isinstance(u_reloaded, HyperPINN):
-        params = Params(
-            nn_params=u_reloaded.init_params_hyper, eq_params=eq_params_reloaded
-        )
-    elif isinstance(u_reloaded, (PINN, SPINN)):
-        params = Params(nn_params=u_reloaded.init_params, eq_params=eq_params_reloaded)
+
+    def _load_module(filename, u_reloaded_shallow, suffix="-module.eqx"):
+        # now the empty structure is populated with the actual saved array values
+        # stored in the eqx file
+        u_reloaded = eqx.tree_deserialise_leaves(filename + suffix, u_reloaded_shallow)
+        if isinstance(u_reloaded, HyperPINN):
+            params = Params(
+                nn_params=u_reloaded.init_params_hyper, eq_params=eq_params_reloaded
+            )
+        elif isinstance(u_reloaded, (PINN, SPINN)):
+            params = Params(
+                nn_params=u_reloaded.init_params, eq_params=eq_params_reloaded
+            )
+        else:
+            raise ValueError("Wrong type for u_reloaded.")
+        return u_reloaded, params
+
+    if times_saved is None:
+        return _load_module(filename, u_reloaded_shallow)
     else:
-        raise ValueError("Wrong type for u_reloaded.")
-    return u_reloaded, params
+        params_tuple = ()
+        for t in times_saved:
+            suffix = f"-module-{t}.eqx"
+            u_reloaded, params = _load_module(filename, u_reloaded_shallow, suffix)
+            params_tuple += ((t, params),)
+        return u_reloaded, params_tuple
